@@ -12,6 +12,10 @@ The answers told us more about the models than about the screens. Most runs said
 
 That is why version 2 asks a different question. Instead of one gene at a time, a model receives the description of a screen it has not seen and ranks all genes of that screen at once, so that the hits come first. We still believe that models will get better at this as they and the knowledge bases behind them grow. Version 2 is a benchmark to measure that.
 
+![2025 single-gene LLM runs re-scored on the v2 ground truth](vcrispr/docs/figures/fig1_legacy_audit_and_fame_bias.png)
+
+*Figure 1. Re-scored 2025 single-gene LLM runs: bimodal TPR vs. FPR behavior on `simple_v2`, declining `"Yes"` rates for newer Entrez IDs despite flat hit rates, and simultaneous `"Yes"` calls in both directions on `difficult_task_b`.*
+
 ## Version 2
 
 Version 2 (`vcrispr`) is a Python package and that benchmark. I built it from 1,984 screens over 46,846 human and mouse protein-coding genes: the 1,982 BioGRID-ORCS screens and the 2 screens of Song et al. I hold out screens by publication year (ood_temporal_2023), by cell line (ood_cell) and by CRISPR modality (ood_modality), plus a fourth regime with the 2 screens of Song et al. (ood_frontier). Screens from the same paper never appear in two splits. In the year, cell-line and modality regimes, hits are 1.8 to 3.3 percent of the genes. The final round compares 8 models on 123 held-out tasks in these four regimes and on two small task sets from Song et al.
@@ -47,6 +51,10 @@ I train every model on screens published up to 2021. I split a calibration set o
 
 The numbers come from [§1 of the diagnostics](vcrispr/docs/ROUND5_DIAGNOSTICS.md#1-3-way-leaderboard-r4---r5-a---r5-b) and from [vcrispr/data_v2/master_leaderboard.csv](vcrispr/data_v2/master_leaderboard.csv). The diagnostics file does not list the hit prior, so its row gives the mean from the CSV only.
 
+![Round 5-B enrichment of 8 models across 5 evaluation regimes](vcrispr/docs/figures/fig4_round5_ood_benchmark.png)
+
+*Figure 4. Round 5-B enrichment of all 8 models across the held-out evaluation regimes: Top-K mean EF@K curves (A to C) and EF@50 mean ± SEM with per-task medians marked as stars (D to F).*
+
 ### 1. On 2023 screens the learned rankers beat Ridge on mean EF@50, but no paired comparison survives the Holm correction
 
 On the 60 tasks from 2023, Ridge has a mean EF@50 of 4.16 and a median of 0.36. The set ranker without ModDrop has the highest mean, 7.30, and the simple hybrid has the highest median, 2.46. Against Ridge, the simple hybrid wins on 28 tasks, ties on 22 and loses on 10. None of the 47 paired model comparisons of [§3](vcrispr/docs/ROUND5_DIAGNOSTICS.md#3-paired-between-model-comparisons-in-r5-b-ef50) stays below 0.05 after the Holm correction. The smallest adjusted p is 0.468, for the simple hybrid against Ridge on 2023.
@@ -72,6 +80,10 @@ Pooled over all calls on the 2023 tasks, the FDP is 0.864 to 0.963 for every mod
 ### 6. Pooled AUPRC kept epoch 1 in all six runs, and within-task AUPRC kept epochs 2 to 11
 
 AUPRC is the area under the precision-recall curve, computed as average precision. The set ranker trains for 28 epochs per seed, in two variants (with and without ModDrop) of 3 seeds each. In Round 5-A I chose checkpoints by AUPRC pooled over all genes of all tuning screens, and all six runs selected epoch 1. In Round 5-B I chose checkpoints by AUPRC computed within each task and averaged over tasks, and the runs selected epochs 2 to 11. I added the external gene features in the same round, so I cannot separate the effects of the two changes on held-out screens. The numbers are in [§7](vcrispr/docs/ROUND5_DIAGNOSTICS.md#7-set-ranker-seed--epoch-checkpointing-r4---r5-a---r5-b).
+
+![Round 5 diagnostics: external gene features, checkpoint criterion, temporal OOD by round, and conformal FDP](vcrispr/docs/figures/fig6_round5_diagnostics_and_ablation.png)
+
+*Figure 6. Round 5 diagnostics: external gene feature coverage (A), pooled vs. per-task validation AUPRC checkpointing (B), temporal OOD median EF@50 across rounds (C), and macro vs. pooled conformal FDP at target $\alpha = 0.10$ (D).*
 
 ### Earlier rounds
 
