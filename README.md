@@ -1,6 +1,6 @@
 # VirtualCRISPR
 
-VirtualCRISPR is a hackathon project. It began as Team 14's entry in the 2025 Ashby Prize in Computational Science Hackathon, and I continued it in 2026 as version 2. Our team was Mert Senkardesler, Hrishi Shah, Emine Senkardesler and Kavya Malika Puranam.
+VirtualCRISPR is a hackathon project. It began as Team 14's entry in the 2025 Ashby Prize in Computational Science Hackathon, and I continued it in 2026 as version 2. Our team was Mert Senkardesler, Hrishi Shah, Emine Senkardesler and Kavya Malika Puranam. We received an honorable mention ([event page](https://odsr.illinois.edu/2025-ashby-prize-in-computational-science-hackathon-winners-streamline-crispr-screening-with-ai/)).
 
 A CRISPR screen switches off, switches on or turns down each gene in a pool of cells and measures which genes change a trait such as cell growth. The genes that the authors of a screen report as significant are its hits. Song et al. ([BioNLP at ACL 2025](https://aclanthology.org/2025.bionlp-1.30/), [code](https://github.com/Biohub/immune-llm-acl)) posed Virtual CRISPR as a test of whether a model can predict, gene by gene, whether a gene is a hit in a given screen.
 
