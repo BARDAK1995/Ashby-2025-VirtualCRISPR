@@ -16,7 +16,7 @@ With these models and prompts the answer was no, and the way the models failed i
 2. **The answers followed how well known a gene is, not the screen.** Entrez gene IDs are given in order of registration, so older genes have lower IDs and more literature. The true hit rate stays near 39 percent from the oldest quarter of genes to the newest. The three zero-shot runs that said "Yes" to few genes said it less often to the newest quarter of genes than to the oldest (Figure 1B). For GPT-4.1-mini the rate fell from 22.2 percent for the oldest quarter to 3.7 percent for the newest.
 3. **The models contradicted themselves.** difficult_task_b asks about each gene twice, once for an increase of the trait and once for a decrease. A gene cannot both raise and lower the same trait in one screen. Yet gpt-4o-mini called 93.1 percent of the genes a hit in both directions, and one grok-4-fast run 96.2 percent.
 
-A model asked one gene at a time seems to answer from what it knows about the gene, not from the screen.
+A model asked one gene at a time seems to answer from what it knows about the gene, not from the screen. We tested only small, low-cost models, and larger models released since then may do better.
 
 ![2025 single-gene LLM runs re-scored on the v2 ground truth](vcrispr/docs/figures/fig1_legacy_audit_and_fame_bias.png)
 
