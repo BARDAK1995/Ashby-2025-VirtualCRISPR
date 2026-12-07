@@ -1,0 +1,53 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+*.whl
+
+# Large generated data. python -m vcrispr.reporting.run_round5 regenerates it from the raw inputs,
+# which the repository does not hold (see vcrispr/README.md, "Raw inputs and what cannot be rerun").
+# vcrispr/ holds ~2 GB of generated data that must never be committed.
+vcrispr/data_v2/**
+!vcrispr/data_v2/master_leaderboard.csv
+vcrispr/data_v2_round3_backup/
+vcrispr/data_v2_round4_backup/
+vcrispr/data_v2_*backup*/
+vcrispr/data_external/
+*.parquet
+*.npy
+*.npz
+*.pt
+*.safetensors
+*.arrow
+*.duckdb
+
+# Run logs and LLM caches
+*.log
+vcrispr/llm_cache/
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Archival 2025 repo (nested git repo, kept untracked)
+Ashby-Competition-2025-Team-14/
+
+# Secrets (keys are read from environment variables only)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.json

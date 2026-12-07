@@ -1,0 +1,424 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage{microtype}
+\usepackage[margin=0.78in,top=0.82in,bottom=0.82in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks,colorlinks=true,linkcolor=NavyBlue,urlcolor=TealAccent,citecolor=NavyBlue]{hyperref}
+\usepackage{caption}
+
+% Color Palette
+\definecolor{NavyBlue}{HTML}{1E3A8A}
+\definecolor{TealAccent}{HTML}{0D9488}
+\definecolor{CoralRed}{HTML}{DC2626}
+\definecolor{AmberGold}{HTML}{D97706}
+\definecolor{SlateText}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{475569}
+\definecolor{LightBg}{HTML}{F8FAFC}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{SoftTeal}{HTML}{F0FDFA}
+\definecolor{SoftAmber}{HTML}{FFFBEB}
+\definecolor{SoftRed}{HTML}{FEF2F2}
+
+% Float & Pagination Tuning
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.76}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+\captionsetup{
+  font={small,sf},
+  labelfont={bf,color=NavyBlue},
+  textfont={color=SlateText},
+  skip=5pt
+}
+
+\titleformat{\section}{\Large\bfseries\sffamily\color{NavyBlue}}{\thesection}{0.75em}{}[\vspace{-0.4em}\color{BorderGray}\rule{\textwidth}{0.6pt}]
+\titleformat{\subsection}{\large\bfseries\sffamily\color{SlateText}}{\thesubsection}{0.65em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\sffamily\color{TealAccent}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{13pt plus 4pt minus 2pt}{5pt plus 2pt minus 2pt}
+\titlespacing*{\subsection}{0pt}{9pt plus 3pt minus 2pt}{4pt plus 1pt minus 1pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{MutedGray}VirtualCRISPR v2: 2025 audit, set ranking and Round 5 evaluation}
+\fancyhead[R]{\small\sffamily\color{MutedGray}Research report, 2025 to 2026}
+\fancyfoot[C]{\small\sffamily\color{MutedGray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{keybox}[2][NavyBlue]{
+  enhanced,
+  breakable,
+  colback=LightBg,
+  colframe=#1,
+  coltitle=white,
+  fonttitle=\bfseries\sffamily\small,
+  title=#2,
+  boxrule=0.8pt,
+  arc=3pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=7pt, after skip=7pt
+}
+
+\setlist[itemize]{leftmargin=1.35em, itemsep=2.2pt, topsep=2.5pt}
+\setlist[enumerate]{leftmargin=1.5em, itemsep=2.2pt, topsep=2.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.0pt}
+\sloppy
+
+% Portrait figures: full text width unless that makes them taller than 0.78 of the text height.
+\newcommand{\reportfig}[1]{\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{#1}}
+
+\begin{document}
+
+% ==================== TITLE BLOCK ====================
+\begin{center}
+  {\LARGE\bfseries\sffamily\color{NavyBlue} VirtualCRISPR v2: Re-Scoring the 2025 Single-Gene LLM Runs and a Round 5 Benchmark of Gene Ranking Models}\\[0.45em]
+  {\large\sffamily\color{SlateText} Corpus splits, GPU-resident data store, and Round 5 evaluation in \texttt{VirtualCRISPR v2}}\\[0.65em]
+  {\small\sffamily\color{MutedGray} Ashby-CRISPR-2025 Research Group \quad$\cdot$\quad Round 5 Report \quad$\cdot$\quad November 2026}
+\end{center}
+
+\begin{keybox}[NavyBlue]{Summary}
+Functional genetic perturbation screens measure how knocking out, activating or inhibiting each of about 20,000 genes changes a cellular phenotype. Predicting the gene ranking of a screen \textit{in silico} could help choose wet-lab libraries before an assay is run. Evaluations of such predictions are sensitive to three problems. Screens from one study can fall into both training and test data. Scoring code can have bugs. Single-gene prompts give an LLM no genome-wide context.
+
+\vspace{4pt}
+This report covers the work through \textbf{Round 5}. Round 5-A changed the calibration split, added \texttt{Simple Hybrid} and changed checkpoint selection. Round 5-B added external gene features. The Stage-2 LLM reranker was tested offline only.
+\begin{enumerate}
+  \item \textbf{The 2025 runs.} Our 2025 hackathon pipeline had three bugs of its own (Table~\ref{tab:audit_defects}). Re-scored on the v2 ground truth, the 2025 single-gene LLM runs show three patterns (Figure~\ref{fig1}). Most runs answered \texttt{"Yes"} for almost every gene or for few genes. For four 0-shot runs, the \texttt{"Yes"} rate falls from the oldest to the newest Entrez-ID quartile while the true hit rate stays near 39\%. For \texttt{gpt-4.1-mini} it falls from 22.2\% to 3.7\%, about 6 times. On \texttt{difficult\_task\_b}, \texttt{gpt-4o-mini} (0-shot, 4 tasks) answered \texttt{"Yes"} for both directions on 93.1\% of genes.
+  \item \textbf{The v2 corpus and data store.} We organize \textbf{1,984 BioGRID-ORCS screens} into PMID-separated splits with $26.25\text{M}$ training observations. The ground-truth file holds $3,319,206$ unique gene-screen pairs in $236$ tasks. Of these, $1,772,041$ pairs and $111$ tasks belong to the \texttt{cal\_2022} calibration block, and the rest feed six evaluation regimes. The observations fit in a CSR store of \textbf{225\,MiB}. In Round 5-B the store with the external gene features occupies \textbf{1,053.9\,MiB} of GPU memory, and training peaks at 3,457\,MiB (3.38\,GiB) on one RTX 4070 Ti. One ModDrop epoch takes \textbf{5.18\,s}, scoring all $3.32\text{M}$ pairs takes \textbf{6.22\,s}, and the whole Round 5-B run takes 1,419.4\,s (23.7\,min).
+  \item \textbf{Round 5-A and Round 5-B changes and results.} We split \texttt{cal\_2022} into PMID-disjoint \texttt{cal\_fit} (61 screens) and \texttt{cal\_conf} (45 screens). We added \texttt{Simple Hybrid}, a non-negative rank blend of the ModDrop set ranker and \texttt{SUMMER kNN}. We changed checkpoint selection from pooled AUPRC to the mean AUPRC within tasks. We added \textbf{ESM-2} ($38,719$ genes), \textbf{DepMap} ($33,413$, OOD lines excluded) and \textbf{STRING} ($30,197$, $\le 2021$) gene features. In Round 5-B the set rankers and \texttt{Simple Hybrid} have higher EF@50 than Kronecker Ridge on most held-out regimes. On temporal shift, for example, the median EF@50 is $2.46$ for \texttt{Simple Hybrid} and $0.36$ for Ridge. Most of these differences are not significant. We adjust all 164 paired Wilcoxon tests in \texttt{ROUND5\_DIAGNOSTICS.md} by Holm's method. After this adjustment, one model-versus-Ridge difference stays below 0.05, \texttt{Simple Hybrid} on the 92 knockout tasks (Holm-adjusted $p = 0.0496$). On \texttt{ood\_cell} the Ridge baseline fell from $11.76$ in Round 5-A to $1.93$ in Round 5-B because its $\ell_2$ penalty was left fixed when the external features were added. Gains over Ridge on \texttt{ood\_cell} therefore partly reflect a weaker baseline.
+  \item \textbf{Stage-2 LLM reranker (offline test).} An offline mock run of the Stage-2 CLI over $13,724$ Top-200 pilot rows ($54,248$ calls) gave exactly antisymmetric scores ($\text{max\_abs\_sum}=0.0$) at no API cost. The CLI estimates cost and flags possible contamination before a live run. No live API run has been made.
+\end{enumerate}
+\end{keybox}
+
+\clearpage
+% ==================== SECTION 1 ====================
+\section{The 2025 Pipeline and Its Single-Gene LLM Runs}
+
+A genome-wide perturbation screen tests 18,000 to 20,000 genes in a defined cellular context (cell line, perturbation modality and selection phenotype) to find genes whose perturbation sensitizes cells or makes them resistant. Wet-lab genome-wide screens are costly, so predicting hit rankings \textit{in silico} is a useful benchmark task. In 2025, Song et al.\ introduced \textit{Virtual CRISPR} (ACL BioNLP 2025), which poses the prediction as binary single-gene classification. During our 2025 hackathon, Team 14 ran LLM evaluations with \texttt{gpt-4o-mini}, \texttt{gpt-4.1}, \texttt{gpt-5} and \texttt{grok-4-fast}, and neural MLP runs. Table~\ref{tab:audit_defects} lists three bugs that our own 2025 pipeline had.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Bugs in the 2025 Team 14 hackathon pipeline. These are our own 2025 bugs.}
+  \label{tab:audit_defects}
+  \begin{tabularx}{\textwidth}{@{}p{0.25\textwidth}X@{}}
+    \toprule
+    \textbf{Bug} & \textbf{Finding and consequence} \\
+    \midrule
+    \textbf{1. Hit-only evaluation files} & Scripts of 26 October evaluated files that held only hits ($n_{\text{neg}} = 0$). This gave $\text{FPR} = 0$ and $\text{F1} = 0.985$ by construction. A script of 29 October computed an F1 value from $\text{TPR}$ and $1-\text{FPR}$, which is not F1. \\
+    \textbf{2. Unmerged branches} & The branches \texttt{Mert} (13 commits) and \texttt{origin/Hrishi} (33 commits) were never merged, so their prompt sets and evaluation fixes stayed separate. \\
+    \textbf{3. Python-dictionary loader} & Loading the BioGRID screens as nested Python dictionaries used \textbf{22,442\,MB} (21,402\,MiB) of host memory (Figure~\ref{fig3}A). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+We re-scored the 2025 LLM runs on the v2 ground truth. Figure~\ref{fig1} shows three patterns of single-gene prompting.
+\begin{enumerate}
+  \item \textbf{Most runs answer \texttt{"Yes"} almost always or rarely.} Figure~\ref{fig1}A shows the 60 legacy leaderboard rows of \texttt{simple\_v2}. Nineteen rows have $\text{FPR} \ge 0.70$ and answer \texttt{"Yes"} for 90.5\% to 100.0\% of genes. Thirty-one \texttt{gpt-5} and \texttt{gpt-4.1} rows have $\text{FPR} < 0.25$ and answer \texttt{"Yes"} for 5.0\% to 18.7\% of genes. Two rows replace \texttt{"Yes"/"No"} with neutral answer words (\texttt{"Valid"/"Invalid"} and \texttt{"Apple"/"Banana"}) on \texttt{gpt-4o-mini}. With \texttt{"Valid"/"Invalid"}, FPR falls from $0.97$ to $0.36$ and MCC rises from $-0.02$ to $+0.14$.
+  \item \textbf{The \texttt{"Yes"} rate falls with Entrez ID.} We split the \texttt{simple\_v2} genes into Entrez-ID quartiles, from $Q_1$ (oldest IDs) to $Q_4$ (newest IDs). Entrez Gene IDs are assigned in order of registration, so the quartile is a proxy for when a gene was registered. The true hit rate is nearly flat (39.5\% in $Q_1$, 37.8\% in $Q_4$). For four 0-shot runs from one harness and one prompt, the \texttt{"Yes"} rate falls from $Q_1$ to $Q_4$. It falls from 22.2\% to 3.7\% for \texttt{gpt-4.1-mini}, from 11.8\% to 2.0\% for \texttt{gpt-5-mini} and from 13.5\% to 4.0\% for \texttt{gpt-5-nano}. It stays near 95\% for \texttt{gpt-4o-mini} (98.0\% to 94.9\%; Figure~\ref{fig1}B).
+  \item \textbf{\texttt{"Yes"} in both directions.} \texttt{difficult\_task\_b} pairs each screen with its inverse direction. On it, \texttt{gpt-4o-mini} (0-shot, 4 tasks) answered \texttt{"Yes"} for both $+1$ and $-1$ on \textbf{93.1\%} of genes ($\text{CSFC} = -0.39$), and \texttt{grok-4-fast} (0-shot, 4 tasks) did so on 76.9\%. The rate is 7.7\% for \texttt{gpt-5-mini} and 1.9\% for \texttt{gpt-5-nano} (Figure~\ref{fig1}C). The v2 models score both directions antisymmetrically, so their rate (ATR) is zero by construction.
+\end{enumerate}
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig1_legacy_audit_and_fame_bias.pdf}
+  \caption{\textbf{2025 single-gene LLM runs, re-scored on the v2 ground truth.} \textbf{(A)} True positive rate against false positive rate for the 60 legacy leaderboard rows of \texttt{simple\_v2}, with iso-MCC contours. The groups are defined in the legend. The arrow marks \texttt{gpt-4o-mini} with \texttt{"Valid"/"Invalid"} in place of \texttt{"Yes"/"No"} (MCC $-0.02$ to $+0.14$). \textbf{(B)} \texttt{"Yes"} rate of four 0-shot runs and the true hit rate by Entrez-ID quartile. \textbf{(C)} Share of genes called \texttt{"Yes"} for both $+1$ and $-1$ (ATR) on \texttt{difficult\_task\_b}. Each label gives the model, the prompt, the number of tasks and the CSFC. The v2 models have $\text{ATR}=0$ by construction.}
+  \label{fig1}
+\end{figure}
+
+% ==================== SECTION 2 ====================
+\section{\texttt{VirtualCRISPR v2}: Corpus, Set Ranking and GPU Data Store}
+
+\subsection{Corpus Splits, Calibration Split and Continuous Targets}
+
+The corpus holds \textbf{1,984 BioGRID-ORCS screens} (1,890 knockout, 55 CRISPRa, 28 CRISPRi, 11 other perturbations). They were published from 2014 to 2024, and one screen carries the year 1970. The splits are built as follows.
+\begin{itemize}
+  \item \textbf{PMID separation.} Screens that share a PMID with any \texttt{cal\_2022} or held-out OOD screen move into \texttt{quarantined\_sibling} (70 screens) or \texttt{quarantined\_aux} (23 screens). This leaves \textbf{1,664} primary training screens. With 33 auxiliary-species screens they give \textbf{1,908} directional training tasks and $26,248,192$ observations, of which $25,457,546$ are mapped. It also leaves \textbf{106} \texttt{cal\_2022} screens ($111$ tasks) and \textbf{88} held-out OOD test screens (Figure~\ref{fig2}A).
+  \item \textbf{PMID-disjoint calibration split (Round 5-A).} Round 4 used the full \texttt{cal\_2022} block ($1,772,041$ rows) both to tune stacking and Platt calibration and to draw the conformal non-hit nulls. Round 5 splits \texttt{cal\_2022} into two PMID-disjoint subsets. \texttt{cal\_fit} (61 screens, 55 tasks, $880,678$ rows) fits hyperparameters and ensemble weights. \texttt{cal\_conf} (45 screens, 56 tasks, $891,363$ rows, $847,812$ of them non-hits) is used only for conformal null calibration.
+  \item \textbf{Base-name cell deduplication.} Cell-line names are reduced to a base name by stripping clone and treatment suffixes (for example \texttt{-KO} and \texttt{-Cas9}). \texttt{ood\_cell} ($55$ tasks, $727,771$ rows) therefore holds only cell lines whose base name does not occur in training.
+\end{itemize}
+
+To keep effect sizes as well as hit calls, we transform the raw screen readouts ($r_{s,g}$) into a \textbf{within-screen signed rank-Gauss} target:
+\begin{equation}
+  z_{s,g} = d_s \cdot \Phi^{-1}\!\left(\frac{\operatorname{rank}_{s}(r_{s,g}) - 0.5}{N_s}\right),
+  \label{eq:rankgauss}
+\end{equation}
+where $N_s$ is the screen size, $d_s \in \{+1, -1\}$ is the assay polarity, and $\Phi^{-1}$ is the inverse standard normal CDF (Figure~\ref{fig2}B). Over all splits, \texttt{ground\_truth.parquet} holds \textbf{3,319,206 unique gene-screen pairs} in \textbf{236 unique tasks}. These include the $1,772,041$ pairs and $111$ tasks of \texttt{cal\_2022}. Because a task can belong to more than one regime, the six evaluation regimes together count \textbf{1,950,146 pairs} (Figure~\ref{fig2}C).
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig2_corpus_and_split_hygiene.pdf}
+  \caption{\textbf{\texttt{VirtualCRISPR-Bench v2} corpus splits and evaluation regimes.} \textbf{(A)} BioGRID-ORCS screens by publication year and split. \texttt{cal\_2022} holds \texttt{cal\_fit} (61) and \texttt{cal\_conf} (45), and 93 screens are quarantined. The screen dated 1970 is not shown. \textbf{(B)} Distribution of the signed rank-Gauss target $z_{s,g}$ for hits and non-hits. \textbf{(C)} Gene-screen pairs, tasks and hit rates of the six evaluation regimes.}
+  \label{fig2}
+\end{figure}
+
+\subsection{Models Compared Across Round 4, Round 5-A and Round 5-B}
+
+We compare eight predictors from five model families. The offline Stage-2 LLM reranker is described in Section~\ref{sec:stage2}.
+\begin{enumerate}
+  \item \textbf{Empirical hit prior (\texttt{b0}).} Antisymmetric per-gene historical hit rate.
+  \item \textbf{Kronecker Ridge (\texttt{b1}).} Closed-form bilinear ridge regression over screen-context and gene features (Ahlmann-Eltze et al.\ linear baseline). Its $\ell_2$ penalty is fixed at 2,200 for the effect head and 3,000 for the activity head in all rounds. Only the activity weight $\beta$ is selected on \texttt{cal\_fit}.
+  \item \textbf{LightGBM ranker (\texttt{b2}).} Multimodal gradient-boosted ranker (200 trees, blend weight $0.25$).
+  \item \textbf{Retrieval with the proliferation axis removed (\texttt{SUMMER kNN}).} Cosine retrieval over screen contexts after projecting out the dominant pan-essential proliferation singular vector.
+  \item \textbf{Antisymmetric set ranker (\texttt{ModDrop 0.4} and \texttt{No-ModDrop}).} An induced-set cross-attention model (8.75M parameters in R5-B, 8.21M in R4 and R5-A; seeds \texttt{42, 1337, 2026}; 28 epochs per seed). The score is antisymmetric in the direction by construction:
+  \begin{equation}
+    \hat{s}(g \mid s, d) = \frac{d}{2}\Big(f_\theta(g, s, +1) - f_\theta(g, s, -1)\Big)\Big(0.35 + 0.65\,\sigma\big(\ell_{\text{act}}(g, s)\big)\Big),
+    \label{eq:antisym}
+  \end{equation}
+  so $\hat{s}(g \mid s, -d) = -\hat{s}(g \mid s, +d)$, which gives $\text{CSFC} = 1.000$ and $\text{ATR} = 0.000$ for every input. Modality dropout (base $p = 0.40$, which becomes $0.52$ for genes in quartiles 1 and 2 of the gene catalog column \texttt{fame\_quartile} and $0.28$ for quartiles 3 and 4; \texttt{models/set\_ranker.py}) zeroes the text channels at random during training, to reduce reliance on them.
+  \item \textbf{Platt hybrid fusion (\texttt{vcrispr\_v2\_summer\_hybrid}).} Stage-2 \texttt{StatisticalJudge} stacking of the ModDrop ensemble and \texttt{SUMMER kNN} with Platt scaling. In Round 5 it is calibrated against the \texttt{cal\_conf} non-hits.
+  \item \textbf{Simple hybrid (\texttt{vcrispr\_v2\_simple\_hybrid}, added in R5-A).} Non-negative rank blend of \texttt{ModDrop} and \texttt{SUMMER kNN}, fitted on \texttt{cal\_fit} without Platt scaling. The R5-A weights are $0.90 / 0.10$ (mean task AP $0.0515$), and the R5-B weights are $0.60 / 0.40$ (mean task AP $0.0664$).
+\end{enumerate}
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \caption{Changes across Round 4, Round 5-A, Round 5-B and the offline Stage-2 test.}
+  \label{tab:scope}
+  \begin{tabularx}{\textwidth}{@{}p{0.23\textwidth}p{0.21\textwidth}X@{}}
+    \toprule
+    \textbf{Component} & \textbf{Round 5 status} & \textbf{Detail} \\
+    \midrule
+    GPU CSR data store & \textbf{In use (R4 to R5-B)} & 225\,MiB of CSR observations; \textbf{1,053.9\,MiB} store in GPU memory with the R5-B external tables, on an RTX 4070 Ti. \\
+    Set ranker (3+3 seeds) & \textbf{In use (R5-B)} & \textbf{8.75M} parameters, antisymmetric gate, EMA and top-3 checkpoint averaging, 16-bit AMP, \textbf{28 epochs per seed} (\texttt{42, 1337, 2026}). \\
+    Calibration split & \textbf{Changed (R5-A)} & PMID-disjoint \texttt{cal\_fit} (61 screens) and \texttt{cal\_conf} (45 screens); \texttt{Simple Hybrid} added, fitted on \texttt{cal\_fit}. \\
+    Checkpoint criterion & \textbf{Changed (R5-B)} & Pooled \texttt{cal\_fit} AUPRC (best epoch 1 in all six R5-A runs) replaced by the mean AUPRC within tasks. \\
+    External gene features & \textbf{In use (R5-B)} & \textbf{ESM-2} ($38,719$ genes), \textbf{DepMap} ($33,413$, OOD lines excluded), \textbf{STRING v11.5} ($30,197$, $\le$2021-12-31). \\
+    Stage-2 LLM reranker & \textbf{Offline only} & \texttt{run\_llm\_stage2.py} mock run ($54,248$ calls, \texttt{ATR}=0); no live API run. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{GPU-Resident CSR Data Store and Round 5-B Run Time}
+
+All 1,984 BioGRID screens are packed into contiguous \texttt{Int32} and \texttt{Fp16} CSR buffers of \textbf{225\,MiB}. The 2025 loader, which held the screens in nested Python dictionaries, used 21,402\,MiB of host memory. That loader came from other code with other data and is a reference, not a like-for-like comparison. In Round 5-B the external gene features (ESM-2 PCA, DepMap and STRING v11.5) are added to the store. The whole store then occupies \textbf{1,053.9\,MiB} of GPU memory and is copied to the GPU in \textbf{0.59\,s}. Training peaks at 3,457\,MiB (3.38\,GiB) of the 12,288\,MiB on the RTX 4070 Ti. One ModDrop epoch takes \textbf{5.18\,s} on average, and scoring all 3.32M pairs takes \textbf{6.22\,s} (Figure~\ref{fig3}). The whole Round 5-B run takes \textbf{1,419.4\,s} (23.7\,min) on this one GPU. It covers 8 models, 28 epochs for each of 6 neural seeds, and the diagnostics.
+
+\begin{center}
+  \begin{tikzpicture}[
+    node distance=0.48cm and 0.52cm,
+    box/.style={rectangle, rounded corners=3pt, draw=NavyBlue, fill=LightBg, thick, align=center, font=\small\sffamily, minimum height=1.02cm, inner sep=4pt},
+    vram/.style={rectangle, rounded corners=3pt, draw=TealAccent, fill=SoftTeal, thick, align=center, font=\small\sffamily, minimum height=1.02cm, inner sep=4pt},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=SlateText}
+  ]
+    \node[box, text width=2.9cm] (raw) {\textbf{1,984 Screens}\\26.25M Train Obs\\+ External Features};
+    \node[box, right=of raw, text width=3.1cm] (csr) {\textbf{CSR + Ext Memmap}\\225\,MiB Observations\\0.59\,s Copy to GPU};
+    \node[vram, right=of csr, text width=3.4cm] (gpu) {\textbf{RTX 4070 Ti (12\,GiB)}\\1,053.9\,MiB Store\\3.38\,GiB Peak};
+    \node[vram, right=of gpu, text width=3.2cm] (ranker) {\textbf{R5-B Run (23.7\,min)}\\5.18\,s per Epoch (AMP)\\6.22\,s to Score 3.32M};
+
+    \draw[arr] (raw) -- (csr);
+    \draw[arr] (csr) -- (gpu);
+    \draw[arr] (gpu) -- (ranker);
+  \end{tikzpicture}\\[3pt]
+  {\small\sffamily\color{SlateText}\textbf{\color{NavyBlue}Pipeline schematic.} Round 5-B data flow from the screens to the GPU-resident store and the training and scoring run.}
+\end{center}
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig3_systems_speed_and_memory.pdf}
+  \caption{\textbf{Round 5-B memory and run time on an RTX 4070 Ti.} \textbf{(A)} Memory of the 2025 loader (host), the v2 CSR observations, the R5-B store in GPU memory and the R5-B peak training memory, against 12,288\,MiB of GPU memory. \textbf{(B)} Data loading times. \textbf{(C)} One training epoch and the scoring of 3.32M pairs. \textbf{(D)} Run time of each Round 5-B stage (whole run 1,419\,s). Hatched bars come from the 2025 code, with another model, other data and other hardware. They are references, not like-for-like comparisons. The 2025 loader memory, 22,442\,MB (21,402\,MiB), was measured in 2025 with the 2025 loader and is stored as a constant in \texttt{vcrispr/engine/tensor\_store.py}. The 2025 values of 143.4\,s (B) and 468\,s (C) come from the 2025 team's run log and cannot be reproduced from this repository. The 12,288\,MiB limit is the NVIDIA specification of the RTX 4070 Ti.}
+  \label{fig3}
+\end{figure}
+
+% ==================== SECTION 3 ====================
+\section{Corrections From Round 3 to Round 5}
+
+Checking our Round 3 outputs found four problems, which Round 4 corrected (Figure~\ref{fig5}A).
+\begin{enumerate}
+  \item \textbf{Curated gene cards.} The Round 3 \texttt{ood\_frontier} models used curated gene lists. These lists were written after the labels had been viewed, so they carried label information into the predictions, and the Round 3 frontier numbers were inflated. Removing them dropped EF@50 of hybrid fusion from $9.78$ to $3.09$ and of \texttt{SUMMER kNN} from $6.94$ to $0.63$.
+  \item \textbf{Derivative cell lines.} Base-name cell deduplication reduced \texttt{ood\_cell} from 78 to 55 tasks. EF@50 of hybrid fusion fell from $20.68$ to $12.58$, and that of ModDrop rose from $10.06$ to $11.51$.
+  \item \textbf{LightGBM early stopping.} LightGBM had stopped after one boosting round. With 200 rounds, \texttt{b2} rose from $2.89$ to $4.79$ on temporal OOD.
+  \item \textbf{Matched seeds.} ModDrop and No-ModDrop were each run as 3-seed ensembles (\texttt{42, 1337, 2026}) in place of single-seed ablations.
+\end{enumerate}
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig5_integrity_audit_and_moddrop.pdf}
+  \caption{\textbf{Round 3 to Round 4 corrections and unseen-cell EF@50 by round.} \textbf{(A)} EF@50 in Round 3 and Round 4 for each correction. Red marks a fall and teal a rise. \textbf{(B)} Mean EF@50 on unseen cell lines (\texttt{ood\_cell}) by round for the two set rankers and Kronecker Ridge. Round 5-B is also shown without its single-hit task (screen 2068, direction $+1$, leaving 54 tasks). That task gives EF@50 = 351 whenever its one hit is ranked in the top 50.}
+  \label{fig5}
+\end{figure}
+
+Round 5 found two further problems that the aggregate tables do not show.
+\begin{itemize}
+  \item \textbf{Checkpoint selection by pooled AUPRC (R5-A to R5-B).} Round 4 chose the best epoch by pooled \texttt{cal\_2022} AUPRC. The ModDrop seeds reached $0.235$, $0.444$ and $0.476$, a spread of $0.241$. Round 5-A added exponential moving averages (EMA) and top-3 averaging on \texttt{cal\_fit}. The spread fell to $0.046$, but the best epoch was epoch 1 in all six neural runs. Figure~\ref{fig6}B shows why this criterion fails. Pooled AUPRC on \texttt{cal\_fit} falls from about $0.10$ at epoch 1 to about $0.005$ by epoch 3. Over the same epochs, the mean AUPRC within tasks keeps rising until epoch 4 to 11. A likely cause is that the score offsets of different screens drift apart during training. That harms a ranking pooled across screens, but not the ranking within a screen. Round 5-B therefore selects checkpoints by the mean AUPRC within tasks. The ModDrop best epochs became 11, 4 and 5. The R5-B seed spreads are $0.031$ (ModDrop) and $0.025$ (No-ModDrop). They are measured on a different metric than the Round 4 spread of $0.241$, so the two cannot be compared directly.
+  \item \textbf{One single-hit task on \texttt{ood\_cell}.} One of the 55 \texttt{ood\_cell} tasks has a single hit (\texttt{n\_pos == 1}). Excluding it lowers the Round 5-A Ridge mean EF@50 from $11.76$ to $5.48$ and the Round 5-B \texttt{No-ModDrop} mean from $11.15$ to $4.85$. The medians change little, and they are $1.80$ for \texttt{Simple Hybrid}, $1.64$ for \texttt{ModDrop} and \texttt{No-ModDrop}, and $1.07$ for Ridge. Separately, Ridge on \texttt{ood\_cell} fell from $11.76$ in R5-A to $1.93$ in R5-B (nominal $p=0.048$, Holm-adjusted $p=1$). Its $\ell_2$ penalty was left fixed when the external features were added, which most likely explains the fall. Round 5-B gains over Ridge on \texttt{ood\_cell} therefore partly reflect a weaker baseline. Re-tuning the penalty has not been tested.
+\end{itemize}
+
+% ==================== SECTION 4 ====================
+\section{Round 5 Results and Diagnostics}
+
+Table~\ref{tab:r5b_main} and Figure~\ref{fig4} give the Round 5-B results on the six evaluation regimes, with \texttt{cal\_2022} as a reference that is not held out. Figure~\ref{fig6} and Table~\ref{tab:r5_paired} give the changes from R4 through R5-A to R5-B, the paired Wilcoxon tests and the conformal tail behaviour. Every $p$-value in this report is the two-sided Wilcoxon signed-rank $p$ from \texttt{ROUND5\_DIAGNOSTICS.md}. We give it with its Holm-adjusted value over the 164 paired tests in that file, and we call a difference significant only when the Holm-adjusted $p$ is below 0.05.
+
+\begin{table}[!htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \caption{Round 5-B results on the six evaluation regimes (\texttt{cal\_2022} shown separately as a reference that is not held out). The best EF@50 per regime is in \textbf{bold}. FDR target $\alpha = 0.10$. n.d.\ means no discoveries, so the FDP is undefined. n.a.\ means not reported.}
+  \label{tab:r5b_main}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}llrrrrrrrr@{}}
+    \toprule
+    \textbf{Regime (Tasks)} & \textbf{Model} & \textbf{EF@50 Mean$\pm$SEM} & \textbf{Med} & \textbf{EF@100} & \textbf{AUPRC-Lift} & \textbf{Macro FDP} & \textbf{Pooled FDP} & \textbf{CSFC} & \textbf{ATR} \\
+    \midrule
+    \texttt{ood\_temporal\_2023} (60) & Set Ranker No-ModDrop & \textbf{7.30$\pm$2.42} & 1.40 & \textbf{6.70} & 7.42 & 0.096 & 0.869 & 1.000 & 0.000 \\
+     & Set Ranker ModDrop 0.4 & 6.85$\pm$2.16 & 1.67 & 5.27 & 5.09 & 0.208 & 0.864 & 1.000 & 0.000 \\
+     & Simple Hybrid (ModDrop+kNN) & 6.27$\pm$1.79 & \textbf{2.46} & 5.70 & \textbf{8.63} & 0.406 & 0.963 & 1.000 & 0.000 \\
+     & Platt Hybrid Fusion & 5.76$\pm$2.13 & 1.55 & 4.18 & 4.21 & 0.077 & 0.875 & 1.000 & 0.000 \\
+     & SUMMER kNN Retrieval & 4.95$\pm$1.45 & 1.90 & 3.55 & 5.93 & 0.290 & 0.880 & 1.000 & 0.000 \\
+     & LightGBM Ranker (\texttt{b2}) & 4.68$\pm$2.08 & 0.61 & 3.62 & 3.63 & n.d. & n.d. & 1.000 & 0.000 \\
+     & Kronecker Ridge (\texttt{b1}) & 4.16$\pm$1.48 & 0.36 & 3.07 & 2.82 & n.d. & n.d. & 1.000 & 0.000 \\
+     & Empirical Hit Prior (\texttt{b0}) & 2.66$\pm$0.86 & 0.00 & 2.08 & 2.40 & 0.017 & n.d. & 1.000 & 0.000 \\
+    \midrule
+    \texttt{ood\_cell} (55) & Set Ranker No-ModDrop & \textbf{11.15$\pm$6.52} & 1.64 & \textbf{6.79} & \textbf{29.70} & 0.064 & 0.282 & 1.000 & 0.000 \\
+     & Platt Hybrid Fusion & 3.66$\pm$1.56 & 1.63 & 3.24 & 5.86 & 0.032 & 0.385 & 1.000 & 0.000 \\
+     & LightGBM Ranker (\texttt{b2}) & 3.65$\pm$1.57 & 1.32 & 6.42 & 9.13 & 0.043 & 0.676 & 1.000 & 0.000 \\
+     & Set Ranker ModDrop 0.4 & 3.02$\pm$0.50 & 1.64 & 2.46 & 2.78 & 0.166 & 0.822 & 1.000 & 0.000 \\
+     & Simple Hybrid (ModDrop+kNN) & 2.93$\pm$0.48 & \textbf{1.80} & 2.58 & 2.77 & 0.399 & 0.889 & 1.000 & 0.000 \\
+     & SUMMER kNN Retrieval & 2.19$\pm$0.37 & 1.36 & 1.87 & 2.13 & 0.277 & 0.911 & 1.000 & 0.000 \\
+     & Kronecker Ridge (\texttt{b1}) & 1.93$\pm$0.45 & 1.07 & 2.47 & 3.40 & 0.037 & 0.690 & 1.000 & 0.000 \\
+     & Empirical Hit Prior (\texttt{b0}) & 1.32$\pm$0.24 & 0.61 & 1.03 & 2.48 & 0.018 & n.d. & 1.000 & 0.000 \\
+    \midrule
+    \texttt{ood\_modality} (33) & Set Ranker No-ModDrop & \textbf{4.41$\pm$2.31} & 0.98 & 3.03 & \textbf{43.50} & n.d. & n.d. & 1.000 & 0.000 \\
+     & Set Ranker ModDrop 0.4 & 4.32$\pm$2.31 & 0.75 & \textbf{3.04} & 5.27 & n.d. & n.d. & 1.000 & 0.000 \\
+     & SUMMER kNN Retrieval & 2.35$\pm$0.71 & 1.02 & 1.70 & 1.52 & 0.295 & 0.918 & 1.000 & 0.000 \\
+     & Empirical Hit Prior (\texttt{b0}) & 1.66$\pm$0.37 & \textbf{1.09} & 1.27 & 1.66 & n.d. & n.d. & 1.000 & 0.000 \\
+     & Kronecker Ridge (\texttt{b1}) & 1.55$\pm$0.37 & 0.88 & 1.40 & 1.85 & n.d. & n.d. & 1.000 & 0.000 \\
+     & LightGBM Ranker (\texttt{b2}) & 1.49$\pm$0.34 & 0.98 & 1.18 & 1.92 & 0.060 & 0.999 & 1.000 & 0.000 \\
+     & Platt Hybrid Fusion & 1.48$\pm$0.35 & 0.98 & 1.58 & 1.36 & 0.030 & 1.000 & 1.000 & 0.000 \\
+     & Simple Hybrid (ModDrop+kNN) & 1.34$\pm$0.32 & 1.03 & 2.97 & 2.78 & 0.152 & 1.000 & 1.000 & 0.000 \\
+    \midrule
+    \texttt{ood\_frontier} (4) & Set Ranker No-ModDrop & \textbf{3.73$\pm$1.86} & 1.97 & \textbf{2.83} & 2.37 & 0.188 & 0.750 & 1.000 & 0.000 \\
+     & Set Ranker ModDrop 0.4 & 2.83$\pm$0.70 & \textbf{2.63} & 2.62 & \textbf{2.53} & n.d. & n.d. & 1.000 & 0.000 \\
+     & Empirical Hit Prior (\texttt{b0}) & 1.71$\pm$1.01 & 1.10 & 2.43 & 2.02 & n.d. & n.d. & 1.000 & 0.000 \\
+     & Simple Hybrid (ModDrop+kNN) & 1.60$\pm$0.67 & 1.64 & 1.42 & 1.57 & n.d. & n.d. & 1.000 & 0.000 \\
+     & Ridge / LGBM (\texttt{b1, b2}) & 0.70$\pm$0.24 & 0.87 & 1.38/1.91 & 2.50/2.57 & 0.244 & 0.977/0.974 & 1.000 & 0.000 \\
+    \midrule
+    \texttt{difficult\_task\_b} (4) & Set Ranker ModDrop 0.4 & \textbf{1.28$\pm$0.34} & 1.00 & \textbf{1.13} & \textbf{2.06} & n.d. & n.d. & 1.000 & 0.000 \\
+    \texttt{simple\_v2} (5) & All R5-B Models & \multicolumn{2}{c}{0.85 to 1.14} & 0.98 to 1.05 & 1.02 to 1.14 & n.a. & n.a. & 1.000 & 0.000 \\
+    \midrule
+    \rowcolor{SoftAmber} \texttt{cal\_2022} (106 sc, 111 tasks, \textit{Ref}) & Simple Hybrid / Platt Hybrid / ModDrop & 25.36 / 19.67 / 17.39 & 7.49/7.30/5.67 & 16.1/15.1/11.8 & 100.3/15.3/91.6 & 0.054/0.042/0.088 & 0.786/0.322/0.665 & 1.000 & 0.000 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig4_round5_ood_benchmark.pdf}
+  \caption{\textbf{Round 5-B enrichment of eight models on five evaluation regimes} (\texttt{difficult\_task\_b} is in Table~\ref{tab:r5b_main} only). \textbf{(A to C)} Mean EF@$K$ against $K$ on temporal OOD, unseen cell lines and modality shift. \textbf{(D to F)} EF@50 per regime, mean $\pm$ SEM over tasks, with the median over tasks as a star. Panel E labels each bar with the mean and, in brackets, the median. On unseen cells, the \texttt{No-ModDrop} mean of $11.15$ rests mostly on one single-hit task (Figure~\ref{fig5}B).}
+  \label{fig4}
+\end{figure}
+
+\begin{table}[!htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \caption{Paired Wilcoxon tests on EF@50 in Round 5-B (between models and within gap strata) and across rounds. $p$ is the nominal two-sided value. Holm $p$ is adjusted over the 164 paired tests in \texttt{ROUND5\_DIAGNOSTICS.md}. Bold marks Holm-adjusted $p < 0.05$.}
+  \label{tab:r5_paired}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}llrrrrrrr@{}}
+    \toprule
+    \textbf{Comparison / Stratum} & \textbf{Model Pair (A vs.\ B)} & \textbf{$n$} & \textbf{A} & \textbf{B (Med)} & \textbf{$\Delta$ (B $-$ A)} & \textbf{W/T/L (B)} & \textbf{$p$} & \textbf{Holm $p$} \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Between-model comparisons in Round 5-B (against Kronecker Ridge \texttt{b1}):}} \\
+    \texttt{ood\_temporal\_2023} & Ridge vs.\ Simple Hybrid & 60 & 4.16$\pm$1.48 & 6.27$\pm$1.79 (2.46) & $+2.11\pm 0.96$ & 28/22/10 & 0.003 & 0.468 \\
+    \texttt{ood\_temporal\_2023} & Ridge vs.\ ModDrop 0.4 & 60 & 4.16$\pm$1.48 & 6.85$\pm$2.16 (1.67) & $+2.69\pm 1.92$ & 27/19/14 & 0.021 & 1 \\
+    \texttt{ood\_temporal\_2023} & Ridge vs.\ No-ModDrop & 60 & 4.16$\pm$1.48 & 7.30$\pm$2.42 (1.40) & $+3.13\pm 1.70$ & 22/24/14 & 0.028 & 1 \\
+    \texttt{ood\_cell} & Ridge vs.\ Simple Hybrid & 55 & 1.93$\pm$0.45 & 2.93$\pm$0.48 (1.80) & $+1.00\pm 0.46$ & 23/24/8 & 0.011 & 1 \\
+    \texttt{ood\_cell} & Ridge vs.\ ModDrop 0.4 & 55 & 1.93$\pm$0.45 & 3.02$\pm$0.50 (1.64) & $+1.09\pm 0.53$ & 26/17/12 & 0.026 & 1 \\
+    \texttt{ood\_frontier} & Ridge vs.\ ModDrop 0.4 & 4 & 0.70$\pm$0.24 & 2.83$\pm$0.70 (2.63) & $+2.13\pm 0.91$ & 4/0/0 & 0.125 & 1 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Paired changes across rounds (same model, A = earlier round, B = later round):}} \\
+    \texttt{ood\_cell} (R4 to R5-A) & Platt Hybrid & 55 & 12.58$\pm$6.99 & 11.64$\pm$7.00 & $-0.93\pm 0.33$ & 5/19/31 & $1.11\times 10^{-4}$ & \textbf{0.0182} \\
+    \texttt{ood\_cell} (R5-A to R5-B) & Ridge (\texttt{b1}) & 55 & 11.76$\pm$7.01 & 1.93$\pm$0.45 (1.07) & $-9.84\pm 7.04$ & 11/22/22 & 0.048 & 1 \\
+    \texttt{ood\_temporal\_2023} (R5-A to R5-B) & Platt Hybrid & 60 & 4.77$\pm$2.06 & 5.76$\pm$2.13 (1.55) & $+0.99\pm 0.57$ & 18/29/13 & 0.071 & 1 \\
+    \texttt{ood\_temporal\_2023} (R4 to R5-B) & Platt Hybrid & 60 & 8.01$\pm$2.48 & 5.76$\pm$2.13 (1.55) & $-2.25\pm 1.02$ & 11/28/21 & 0.027 & 1 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Gap strata across 123 unique held-out OOD tasks (R5-B, medians of A and B):}} \\
+    Low similarity (\texttt{sim\_T1\_low}) & Ridge vs.\ ModDrop 0.4 & 41 & 1.21 & 2.97 & $+1.76\pm 0.53$ & 21/13/7 & $4.94\times 10^{-4}$ & 0.0795 \\
+    Low similarity (\texttt{sim\_T1\_low}) & Ridge vs.\ Simple Hybrid & 41 & 1.21 & 3.06 & $+1.85\pm 0.57$ & 21/14/6 & $5.41\times 10^{-4}$ & 0.0866 \\
+    Knockout modality & Ridge vs.\ Simple Hybrid & 92 & 3.65 & 5.44 & $+1.79\pm 0.67$ & 43/34/15 & $3.04\times 10^{-4}$ & \textbf{0.0496} \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Round 5-B conformal non-hit upper tail ($\alpha=0.10$, \texttt{cal\_conf} to \texttt{ood\_temporal\_2023}):}} \\
+    \texttt{Simple Hybrid} (macro FDP 0.406) & $q_{99.99}$: $4.87 \rightarrow 6.11$ & \multicolumn{7}{l}{217 discoveries, 20 of 26 tasks with zero precision, pooled FDP 0.963} \\
+    \texttt{Platt Hybrid} (macro FDP 0.077) & $q_{99.99}$: $4.21 \rightarrow 3.91$ & \multicolumn{7}{l}{24 discoveries, 3 of 5 tasks with zero precision, pooled FDP 0.875} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!tbp]
+  \centering
+  \reportfig{figures/fig6_round5_diagnostics_and_ablation.pdf}
+  \caption{\textbf{Round 5 diagnostics.} \textbf{(A)} Share of catalog genes covered by the external features, ESM-2 (1280-d), DepMap 21Q4 (32 lines excluded) and STRING v11.5, for human (20,594 genes) and mouse (26,252 genes). \textbf{(B)} \texttt{cal\_fit} AUPRC by epoch for the R5-B ModDrop set ranker. The solid lines give the mean AUPRC within tasks for each seed, with the selected epoch as a circle, and the dashed lines give the pooled AUPRC. \textbf{(C)} Median temporal OOD EF@50 by round. \textbf{(D)} Macro and pooled FDP on temporal OOD at $\alpha = 0.10$. Ridge made no discoveries.}
+  \label{fig6}
+\end{figure}
+
+\subsection{Round 5 Findings}
+
+\begin{enumerate}
+  \item \textbf{Set rankers and \texttt{Simple Hybrid} against Ridge.} On the 60 temporal OOD tasks (\texttt{ood\_temporal\_2023}), \texttt{Simple Hybrid} has the highest median EF@50 ($2.46$, Ridge $0.36$; $W/T/L = 28/22/10$) and the highest AUPRC-lift ($8.63$). \texttt{ModDrop} and \texttt{No-ModDrop} have higher mean EF@50 than Ridge. None of these temporal differences is significant after Holm adjustment (\texttt{Simple Hybrid} nominal $p=0.003$, Holm-adjusted $p=0.468$). The differences are largest on the low-similarity tercile (\texttt{sim\_T1\_low}, $n=41$; median \texttt{ModDrop} $2.97$ and \texttt{Simple Hybrid} $3.06$ against Ridge $1.21$; Holm-adjusted $p = 0.0795$ and $0.0866$) and on the 92 knockout tasks (\texttt{Simple Hybrid} median $5.44$ against $3.65$; Holm-adjusted $p=0.0496$). The knockout comparison is the only model-versus-Ridge difference that is significant after adjustment. ModDrop beats Ridge on all 4 \texttt{ood\_frontier} tasks, but 4 tasks are too few for a test (Holm-adjusted $p = 1$).
+  \item \textbf{External gene features help the set rankers but hurt Ridge with a fixed penalty.} With ESM-2, DepMap and pre-2022 STRING features, the mean task AP of \texttt{Simple Hybrid} on \texttt{cal\_fit} rose from $0.0515$ to $0.0664$. Its temporal median rose from $1.70$ to $2.46$. The \texttt{cal\_2022} AUPRC-lift rose from $43.73$ to $91.62$ for ModDrop and from $45.09$ to $100.25$ for \texttt{Simple Hybrid}. Ridge kept its fixed $\ell_2$ penalty with the larger feature set, and its \texttt{ood\_cell} EF@50 fell from $11.76$ to $1.93$ (nominal $p=0.048$, Holm-adjusted $p=1$). This suggests that Ridge needs a separate penalty for each feature block when such features are added.
+  \item \textbf{Checkpoint selection within tasks.} Selecting checkpoints by the mean AP within tasks, in place of pooled AP, ended the selection of epoch 1. The ModDrop best epochs moved to 11, 4 and 5 (Figure~\ref{fig6}B). The seed spread is $0.031$ for ModDrop and $0.025$ for \texttt{No-ModDrop}. The Round 4 spread of $0.241$ was measured on pooled AUPRC and is not directly comparable.
+  \item \textbf{Conformal FDP under covariate shift.} \texttt{cal\_conf} is PMID-disjoint and holds $847,812$ null rows. Benjamini-Hochberg selection over about 17,000 non-hits per screen still depends on the extreme upper tail of the null scores. For \texttt{Simple Hybrid} the non-hit $q_{99.99}$ rises from $4.869$ on \texttt{cal\_conf} to $6.113$ on \texttt{ood\_temporal\_2023} and to $7.399$ on \texttt{ood\_cell}. Its macro FDP is \textbf{0.406} (20 of 26 discovery tasks with zero precision) and \textbf{0.399} (Figure~\ref{fig6}D). \texttt{Platt Hybrid} lowers the tail ($4.211$ to $3.908$), and its macro FDP is \textbf{0.077} (temporal) and \textbf{0.032} (\texttt{ood\_cell}). On temporal OOD the pooled FDP is 0.864 to 0.963 for every model with discoveries. Split conformal calibration on \texttt{cal\_conf} thus does not control the pooled FDP under this shift. Covariate-shift weighting or calibration per screen may be needed.
+  \item \textbf{Regimes near chance.} On \texttt{simple\_v2} (5 tasks) and \texttt{difficult\_task\_b} (4 tasks), the corpus-trained models have EF@50 from $0.85$ to $1.28$, close to chance. No model in this report ranks these tasks clearly better than chance.
+\end{enumerate}
+
+% ==================== SECTION 5 ====================
+\section{Stage-2 LLM Reranking (Offline Test) and Next Steps}
+\label{sec:stage2}
+
+The Stage-2 CLI \texttt{vcrispr/agents/run\_llm\_stage2.py} applies an LLM to the Stage-1 shortlists. It has been tested offline only. Its design has five parts. (i) It scores only the \textbf{Top-200 Stage-1 candidates} per task. (ii) It queries the $+1$ and $-1$ directions separately and combines them antisymmetrically ($\hat{s}_{\text{LLM}} = \frac{1}{2}(s_{+1} - s_{-1})$). (iii) It uses neutral response framing with permutation averaging. (iv) It caches responses on disk under SHA-256 keys. (v) It enforces a hard \texttt{{-}{-}max-cost-usd} budget and flags screens published before the model's knowledge cutoff as possibly contaminated.
+
+\begin{table}[!htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3.0pt}
+  \caption{Stage-2 LLM reranker (\texttt{run\_llm\_stage2.py}) offline mock run and pre-flight cost and contamination estimates for Round 5 (\texttt{stage1\_top200.parquet}). No live API run has been made. The costs are pre-flight estimates from \texttt{vcrispr/agents/run\_llm\_stage2.py {-}{-}estimate-only} at assumed list prices.}
+  \label{tab:optc_est}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    \textbf{Scope / Backend} & \textbf{Preset Scale} & \textbf{Queries} & \textbf{Input Tokens} & \textbf{Uncached / Cached Cost} & \textbf{Contamination Flag} \\
+    \midrule
+    \texttt{mock} (run) & \texttt{pilot} (69 tasks, 13,724 rows) & 54,248 & Offline Mock & \textbf{\$0.0000} (\texttt{max\_abs\_sum=0.0}) & Exact antisymmetry \\
+    \texttt{gpt-4.1-nano} & \texttt{pilot} (13,562 uniq pairs) & 54,248 & 142,408,318 & \$14.26 / \$4.43 & \texttt{possible} (cutoff \texttt{2024-06-01}) \\
+    \texttt{gemini-2.0-flash} & \texttt{pilot} (57 screens) & 54,248 & 142,408,318 & \$14.26 / \$14.26 & \texttt{possible} (cutoff \texttt{2024-08-01}) \\
+    \texttt{gpt-4o-mini} & \texttt{pilot} & 54,248 & 142,408,318 & \$21.39 / \$11.56 & \texttt{possible} (cutoff \texttt{2023-10-01}) \\
+    \texttt{gemini-2.5-flash} & \texttt{pilot} & 54,248 & 142,408,318 & \$42.86 / \$13.37 & \texttt{possible} (cutoff \texttt{2025-01-01}) \\
+    \texttt{gpt-4.1-mini} & \texttt{pilot} & 54,248 & 142,408,318 & \$57.05 / \$17.73 & \texttt{possible} (cutoff \texttt{2024-06-01}) \\
+    \texttt{llama3.1:8b} (Local) & \texttt{pilot} & 54,248 & 142,408,318 & \textbf{\$0.00} & \texttt{possible} (cutoff \texttt{2023-12-01}) \\
+    \midrule
+    \texttt{gpt-4.1-nano} / \texttt{gemini-2.5-flash} & \texttt{full} (236 tasks, 47,124 rows) & 187,848 & 530,585,394 & \$53.13 (\$16.23) / \$159.65 (\$48.92) & 178 screens (45 cal, 10 temp, 2 front.) \\
+    \texttt{gpt-4.1-mini} / \texttt{gpt-4.1} & \texttt{full} (46,962 uniq pairs) & 187,848 & 530,585,394 & \$212.53 (\$64.90) / \$1,062.67 (\$324.50) & Hard \texttt{{-}{-}max-cost-usd} enforced \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{keybox}[TealAccent]{Next Steps After Round 5}
+\begin{enumerate}
+  \item \textbf{Weighted conformal $p$-values for pooled FDP.} Combine the \texttt{cal\_conf} split calibration with likelihood-ratio covariate-shift weighting or Platt tail damping. The aim is to lower the pooled FDP (0.86 to 0.96) on the OOD regimes while keeping the \texttt{Simple Hybrid} median EF@50 of $2.46$.
+  \item \textbf{Block-wise regularization for Ridge.} Replace the scalar $\ell_2$ penalty of Kronecker Ridge (\texttt{b1}) with a separate penalty for each feature block when the ESM-2 features are added, and re-tune it on \texttt{cal\_fit}.
+  \item \textbf{A controlled Stage-2 LLM pilot.} Once the backend, the budget and the preset are approved, run \texttt{run\_llm\_stage2.py} on \texttt{pilot}. The estimated cached cost is \$4.43 to \$17.73 for the API backends in Table~\ref{tab:optc_est}, and a local model has no API cost. Measure the zero-shot effect on \texttt{ood\_frontier}, \texttt{simple\_v2} and \texttt{difficult\_task\_b}, with the contamination strata reported separately.
+\end{enumerate}
+\end{keybox}
+
+\end{document}

@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vcrispr"
+version = "2.0.0"
+description = "VirtualCRISPR v2: out-of-distribution CRISPR screen benchmark with a set ranker, SUMMER kNN retrieval on BioGRID, and baselines"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "pandas>=2.2",
+    "polars>=1.12",
+    "duckdb>=1.1",
+    "pyarrow>=18.0",
+    "pydantic>=2.9",
+    "scikit-learn>=1.5",
+    "lightgbm>=4.5",
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "torch>=2.4",
+    "matplotlib>=3.9",
+    "pillow>=10.4",
+]
+
+[project.optional-dependencies]
+# ESM-2 protein embeddings for the external gene-feature stage (vcrispr.external.esm_embed).
+esm = ["fair-esm>=2.0"]
+# LLM stage 2 (vcrispr.agents.run_llm_stage2). All backends talk HTTP via httpx, which is
+# already a core dependency; the extra exists so `pip install vcrispr[llm]` is explicit.
+llm = ["httpx>=0.27"]
+
+[project.scripts]
+vcrispr-round5 = "vcrispr.reporting.run_round5:main"
+vcrispr-llm-stage2 = "vcrispr.agents.run_llm_stage2:main"
+
+# Layout note: this pyproject lives *inside* the package directory (vcrispr/), so the
+# package root is "." and is mapped onto the import name "vcrispr". Sub-packages are
+# listed explicitly; data directories (data_v2*, data_external, .venv) are never packaged.
+[tool.setuptools]
+package-dir = { "vcrispr" = "." }
+packages = [
+    "vcrispr",
+    "vcrispr.agents",
+    "vcrispr.benchmark",
+    "vcrispr.engine",
+    "vcrispr.external",
+    "vcrispr.models",
+    "vcrispr.rag",
+    "vcrispr.reporting",
+    "vcrispr.schemas",
+]
+include-package-data = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+addopts = "-q --tb=short"
